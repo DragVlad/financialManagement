@@ -9,12 +9,15 @@ import java.util.Map;
 
 public class UserDaoImpl implements UserDao {
 
+    private static final String SEP = ",";
+
     private final FileStorage fileStorage;
     private final Map<String, User> users;
 
     public UserDaoImpl(FileStorage fileStorage) {
         this.fileStorage = fileStorage;
         this.users = new LinkedHashMap<>();
+        loadAll();
     }
 
     @Override
@@ -29,6 +32,28 @@ public class UserDaoImpl implements UserDao {
 
     @Override
     public List<User> findAll() {
-        return new ArrayList<>(users);
+        return new ArrayList<>(users.values());
+    }
+
+    public void persistAll() {
+        List<String> lines = new ArrayList<>();
+        for (User user : users.values()) {
+            lines.add(user.getLogin() + SEP + user.getPasswordHash());
+        }
+        fileStorage.writeLines(fileStorage.getUsersFile(), lines);
+    }
+
+    private void loadAll() {
+        List<String> lines = fileStorage.readLines(fileStorage.getUsersFile());
+        for (String line : lines) {
+            if (line.isEmpty()) {
+                continue;
+            }
+            String[] parts = line.split(SEP, -1);
+            if (parts.length < 2) {
+                continue;
+            }
+            users.put(parts[0], new User(parts[0], parts[1]));
+        }
     }
 }
