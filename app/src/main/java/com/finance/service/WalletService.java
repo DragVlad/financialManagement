@@ -109,19 +109,50 @@ public class WalletService {
         return wallet.getBudgetRemainders();
     }
 
-    public Map<Category, BigDecimal> getTotalsByCategories(Wallet wallet, List<String> categoryNames) {
+    public Map<Category, BigDecimal> getExpenseTotalsByCategories(Wallet wallet, List<String> categoryNames) {
+        return getTotalsByType(wallet, categoryNames, true, null, null);
+    }
+
+    public Map<Category, BigDecimal> getIncomeTotalsByCategories(Wallet wallet, List<String> categoryNames) {
+        return getTotalsByType(wallet, categoryNames, false, null, null);
+    }
+
+    public Map<Category, BigDecimal> getExpenseTotalsByCategoriesAndPeriod(Wallet wallet,
+                                                                          List<String> categoryNames,
+                                                                          LocalDate from,
+                                                                          LocalDate to) {
+        return getTotalsByType(wallet, categoryNames, true, from, to);
+    }
+
+    private Map<Category, BigDecimal> getTotalsByType(Wallet wallet, List<String> categoryNames,
+                                                      boolean expense, LocalDate from, LocalDate to) {
         Map<Category, BigDecimal> result = new LinkedHashMap<>();
         List<String> missing = new ArrayList<>();
         for (String name : categoryNames) {
-            Category category = wallet.findCategory(name);
-            if (category == null) {
+            if (wallet.findCategory(name) == null) {
                 missing.add(name);
-                continue;
             }
-            result.put(category, wallet.getExpenseByCategory(category));
         }
         if (!missing.isEmpty()) {
             throw new IllegalArgumentException("Категории не найдены: " + String.join(", ", missing));
+        }
+        for (String name : categoryNames) {
+            Category category = wallet.findCategory(name);
+            BigDecimal total = BigDecimal.ZERO;
+            for (Operation op : wallet.getOperations()) {
+                boolean typeMatches = expense ? op instanceof Expense : op instanceof Income;
+                if (!typeMatches || !op.getCategory().equals(category)) {
+                    continue;
+                }
+                if (from != null && op.getDate().isBefore(from)) {
+                    continue;
+                }
+                if (to != null && op.getDate().isAfter(to)) {
+                    continue;
+                }
+                total = total.add(op.getAmount());
+            }
+            result.put(category, total);
         }
         return result;
     }

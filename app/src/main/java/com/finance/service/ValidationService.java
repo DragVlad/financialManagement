@@ -38,8 +38,4 @@ public class ValidationService {
     public BigDecimal requireLimit(String raw) {
         return MoneyUtil.parsePositive(raw);
     }
-
-    public void requirePositiveTransferAmount(String raw) {
-        MoneyUtil.parsePositive(raw);
-    }
 }

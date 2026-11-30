@@ -29,18 +29,26 @@ public class TransferService {
         BigDecimal amount = validationService.requireAmount(amountRaw);
         validationService.requireKnownCategory(senderWallet, categoryName);
 
+        if (recipientLogin.equals(senderWallet.getLogin())) {
+            throw new IllegalArgumentException("Нельзя переводить самому себе");
+        }
+
         User recipient = userDao.findByLogin(recipientLogin);
         if (recipient == null) {
             throw new IllegalArgumentException("Получатель не найден: " + recipientLogin);
         }
-        if (recipientLogin.equals(senderWallet.getLogin())) {
-            throw new IllegalArgumentException("Нельзя переводить самому себе");
-        }
+
         Wallet recipientWallet = walletDao.findByLogin(recipientLogin);
         if (recipientWallet == null) {
-            recipientWallet = new Wallet(recipientLogin);
-            walletDao.save(recipientWallet);
+            throw new IllegalStateException("У получателя отсутствует кошелёк: " + recipientLogin);
         }
+
+        BigDecimal balance = senderWallet.getBalance();
+        if (balance.compareTo(amount) < 0) {
+            throw new IllegalArgumentException("Недостаточно средств: баланс "
+                    + balance.toPlainString() + ", требуется " + amount.toPlainString());
+        }
+
         if (!recipientWallet.hasCategory(categoryName)) {
             recipientWallet.addCategory(new Category(categoryName));
         }
