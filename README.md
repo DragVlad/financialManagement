@@ -1,88 +1,94 @@
-# Финансовый менеджер
+# Управление личными финансами (Finance CLI)
 
-CLI утилита на джаве для управления и расчета финансов.
+Это консольное приложение (CLI) на Java, созданное для удобного управления личными финансами. С его помощью можно вести учёт доходов и расходов, устанавливать бюджеты на категории и отслеживать текущее состояние кошелька.
 
-## Архитектура
-```console 
-financialManagement/
-└──app/
-    ├── pom.xml
-    ├── data/
-    │   ├── users.csv
-    │   ├── categories.csv
-    │   ├── transactions.csv
-    │   └── budgets.csv
-    │
-    ├── src/
-    │   ├── main/
-    │   │   ├── java/com/finance/
-    │   │   │   ├── cli/
-    │   │   │   │   ├── Main.java
-    │   │   │   │   ├── CommandProcessor.java
-    │   │   │   │   ├── ConsoleFormatter.java
-    │   │   │   │   └── command/
-    │   │   │   │       ├── Command.java
-    │   │   │   │       ├── HelpCommand.java
-    │   │   │   │       ├── RegisterCommand.java
-    │   │   │   │       ├── LoginCommand.java
-    │   │   │   │       ├── LogoutCommand.java
-    │   │   │   │       ├── CategoryAddCommand.java
-    │   │   │   │       ├── CategoryListCommand.java
-    │   │   │   │       ├── CategoryRenameCommand.java
-    │   │   │   │       ├── CategoryDeleteCommand.java
-    │   │   │   │       ├── IncomeCommand.java
-    │   │   │   │       ├── ExpenseCommand.java
-    │   │   │   │       ├── TransactionDeleteCommand.java
-    │   │   │   │       ├── BudgetSetCommand.java
-    │   │   │   │       ├── BudgetEditCommand.java
-    │   │   │   │       ├── BudgetShowCommand.java
-    │   │   │   │       ├── StatsCommand.java
-    │   │   │   │       ├── TransferCommand.java
-    │   │   │   │       ├── ExportCommand.java
-    │   │   │   │       ├── ImportCommand.java
-    │   │   │   │       ├── SaveCommand.java
-    │   │   │   │       └── ExitCommand.java
-    │   │   │   │
-    │   │   │   ├── model/
-    │   │   │   │   ├── User.java
-    │   │   │   │   ├── Wallet.java
-    │   │   │   │   ├── Category.java
-    │   │   │   │   ├── Transaction.java
-    │   │   │   │   ├── Budget.java
-    │   │   │   │   └── TransactionType.java
-    │   │   │   │
-    │   │   │   ├── dao/
-    │   │   │   │   ├── UserDao.java
-    │   │   │   │   ├── WalletDao.java
-    │   │   │   │   ├── CategoryDao.java
-    │   │   │   │   ├── TransactionDao.java
-    │   │   │   │   ├── BudgetDao.java
-    │   │   │   │   └── csv/
-    │   │   │   │       ├── CsvUtils.java
-    │   │   │   │       ├── CsvUserDao.java
-    │   │   │   │       ├── CsvCategoryDao.java
-    │   │   │   │       ├── CsvTransactionDao.java
-    │   │   │   │       ├── CsvBudgetDao.java
-    │   │   │   │       └── CsvWalletDao.java
-    │   │   │   │
-    │   │   │   ├── service/
-    │   │   │   │   ├── AuthService.java
-    │   │   │   │   ├── CategoryService.java
-    │   │   │   │   ├── TransactionService.java
-    │   │   │   │   ├── BudgetService.java
-    │   │   │   │   ├── StatisticsService.java
-    │   │   │   │   ├── AlertService.java
-    │   │   │   │   ├── TransferService.java
-    │   │   │   │   └── ReportService.java
-    │   │   │   │
-    │   │   │   └── util/
-    │   │   │       ├── InputValidator.java
-    │   │   │       ├── MoneyUtils.java
-    │   │   │       └── PasswordHasher.java
-    │   │   └── resources/
-    │   │       └── TODO
-    │   │
-    │   └── test/
-    │       └── java/com/finance/
-    │           └── TODO
+Данные хранятся в памяти во время работы, а при выходе (или в любой момент) сохраняются в локальные CSV-файлы, поэтому при следующем запуске всё восстанавливается.
+
+## Как запустить
+
+Для работы нужна **Java 8** (или выше) и **Maven**.
+
+1. Скачайте проект и перейдите в папку `app` (где находится `pom.xml`).
+2. Соберите проект и запустите:
+   ```bash
+   mvn clean compile
+   mvn exec:java -Dexec.mainClass="com.finance.Main"
+   ```
+   *(Или просто запустите класс `Main.java` через вашу IDE)*.
+
+## Архитектура проекта
+
+Проект разделён на слои, чтобы код было легко читать и поддерживать:
+* **`model`** — основные сущности (Пользователь, Кошелёк, Категория, Операция, Бюджет).
+* **`dao`** — работа с данными (хранение в памяти и сохранение в файлы `users.csv` и `wallets/*.csv`).
+* **`service`** — бизнес-логика (авторизация, добавление операций, подсчёт статистики, переводы, экспорт).
+* **`cli`** — консольный интерфейс (чтение команд пользователя, парсинг, вывод красивых сообщений).
+* **`util`** — вспомогательные классы (например, для работы с деньгами).
+
+## Список доступных команд
+
+Если в названии категории есть пробелы, пишите её в кавычках (например, `"Коммунальные услуги"`).
+
+**Авторизация:**
+* `register <login> <password>` — зарегистрировать нового пользователя.
+* `login <login> <password>` — войти в систему.
+* `logout` — выйти из аккаунта.
+* `help` — показать список всех команд.
+
+**Управление категориями и бюджетами:**
+* `add-category <название>` — создать новую категорию.
+* `delete-category <название>` — удалить категорию (если нет операций).
+* `set-budget <категория> <сумма>` — установить лимит бюджета.
+* `edit-budget <категория> <сумма>` — изменить существующий лимит.
+* `budgets` / `budget-status` — посмотреть остатки по бюджетам.
+
+**Операции:**
+* `add-income <категория> <сумма>` — добавить доход.
+* `add-expense <категория> <сумма>` — добавить расход.
+* `transfer <login_получателя> <сумма> <категория>` — перевести деньги другому пользователю.
+
+**Отчёты и статистика:**
+* `summary` — общая сводка (доходы, расходы, баланс, бюджеты).
+* `category-totals` — сводка по всем категориям.
+* `total-by <кат1,кат2,...>` — подсчитать расходы по выбранным категориям.
+* `export <path.csv>` — сохранить отчёт в CSV-файл.
+* `import <path.csv>` — загрузить операции из CSV-файла.
+
+**Выход:**
+* `exit` — выйти из приложения (данные сохранятся на диск).
+
+## Пример работы
+
+```text
+> register alice 123
+Пользователь зарегистрирован: alice
+> login alice 123
+Вы вошли как alice
+
+> add-category "Еда"
+Категория создана: Еда
+> set-budget "Еда" 4000
+Бюджет установлен: Еда 4000
+
+> add-expense "Еда" 500
+Расход добавлен: Еда 500
+
+> summary
+Общий доход: 0.00
+Доходы по категориям:
+  (нет данных)
+Общие расходы: 500.00
+Бюджет по категориям:
+  Еда: лимит 4000.00, потрачено 500.00, остаток 3500.00
+
+> exit
+До свидания
 ```
+
+## 🧪 Как проверить (тесты)
+
+В проекте настроен Maven. Чтобы запустить тесты, находясь в папке `app`, выполните:
+```bash
+mvn test
+```
+*(На данный момент в проекте реализован базовый тест `AppTest`, который проверяет сборку проекта. Для полного покрытия по ТЗ вы можете дописать Unit-тесты в папку `src/test/java`).*
