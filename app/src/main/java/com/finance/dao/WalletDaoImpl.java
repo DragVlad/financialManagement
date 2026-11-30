@@ -8,6 +8,7 @@ import com.finance.model.Operation;
 import com.finance.model.Wallet;
 
 import java.math.BigDecimal;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -16,7 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-public class WalletDaoImpl implements WalletDao {
+public class WalletDaoImpl implements WalletDao, Persistable<WalletDao> {
 
     private static final String OP_PREFIX = "#OP";
     private static final String BUDGET_PREFIX = "#BUDGET";
@@ -39,7 +40,7 @@ public class WalletDaoImpl implements WalletDao {
             return wallet;
         }
         Path file = fileStorage.getWalletFile(login);
-        if (!java.nio.file.Files.exists(file)) {
+        if (!Files.exists(file)) {
             return null;
         }
         wallet = load(login, file);
@@ -57,6 +58,7 @@ public class WalletDaoImpl implements WalletDao {
         wallets.remove(login);
     }
 
+    @Override
     public void persistAll() {
         for (Wallet wallet : wallets.values()) {
             persist(wallet);

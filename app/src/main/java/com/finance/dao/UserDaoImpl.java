@@ -7,7 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-public class UserDaoImpl implements UserDao {
+public class UserDaoImpl implements UserDao, Persistable<UserDao> {
 
     private static final String SEP = ",";
 
@@ -35,6 +35,7 @@ public class UserDaoImpl implements UserDao {
         return new ArrayList<>(users.values());
     }
 
+    @Override
     public void persistAll() {
         List<String> lines = new ArrayList<>();
         for (User user : users.values()) {
