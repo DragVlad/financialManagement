@@ -4,9 +4,9 @@ import com.finance.model.Wallet;
 
 public interface WalletDao {
 
-    Wallet findByLogin(String login);
+  Wallet findByLogin(String login);
 
-    void save(Wallet wallet);
+  void save(Wallet wallet);
 
-    void delete(String login);
+  void delete(String login);
 }

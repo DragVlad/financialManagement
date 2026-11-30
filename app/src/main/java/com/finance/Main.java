@@ -14,35 +14,35 @@ import com.finance.service.WalletService;
 
 public class Main {
 
-    public static void main(String[] args) {
-        FileStorage fileStorage = new FileStorage("data");
-        fileStorage.ensureDirectories();
+  public static void main(String[] args) {
+    FileStorage fileStorage = new FileStorage("data");
+    fileStorage.ensureDirectories();
 
-        UserDaoImpl userDao = new UserDaoImpl(fileStorage);
-        WalletDaoImpl walletDao = new WalletDaoImpl(fileStorage);
+    UserDaoImpl userDao = new UserDaoImpl(fileStorage);
+    WalletDaoImpl walletDao = new WalletDaoImpl(fileStorage);
 
-        ValidationService validationService = new ValidationService();
-        AuthService authService = new AuthService(userDao, walletDao, validationService);
-        WalletService walletService = new WalletService(validationService);
-        TransferService transferService = new TransferService(userDao, walletDao, validationService);
-        ReportService reportService = new ReportService(fileStorage);
+    ValidationService validationService = new ValidationService();
+    AuthService authService = new AuthService(userDao, walletDao, validationService);
+    WalletService walletService = new WalletService(validationService);
+    TransferService transferService = new TransferService(userDao, walletDao, validationService);
+    ReportService reportService = new ReportService(fileStorage);
 
-        OutputFormatter formatter = new OutputFormatter();
-        CommandParser parser = new CommandParser();
+    OutputFormatter formatter = new OutputFormatter();
+    CommandParser parser = new CommandParser();
 
-        ConsoleApp app = new ConsoleApp(
-                authService,
-                walletService,
-                transferService,
-                reportService,
-                userDao,
-                walletDao,
-                formatter,
-                parser,
-                System.in,
-                System.out
-        );
+    ConsoleApp app =
+        new ConsoleApp(
+            authService,
+            walletService,
+            transferService,
+            reportService,
+            userDao,
+            walletDao,
+            formatter,
+            parser,
+            System.in,
+            System.out);
 
-        app.start();
-    }
+    app.start();
+  }
 }
