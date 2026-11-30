@@ -1,5 +1,7 @@
 package com.finance.cli;
 
+import com.finance.dao.UserDaoImpl;
+import com.finance.dao.WalletDaoImpl;
 import com.finance.model.Category;
 import com.finance.model.Wallet;
 import com.finance.service.AuthService;
@@ -24,6 +26,8 @@ public class ConsoleApp {
     private final WalletService walletService;
     private final TransferService transferService;
     private final ReportService reportService;
+    private final UserDaoImpl userDao;
+    private final WalletDaoImpl walletDao;
     private final OutputFormatter formatter;
     private final CommandParser parser;
     private final BufferedReader reader;
@@ -32,17 +36,21 @@ public class ConsoleApp {
     private boolean running;
 
     public ConsoleApp(AuthService authService,
-            WalletService walletService,
-            TransferService transferService,
-            ReportService reportService,
-            OutputFormatter formatter,
-            CommandParser parser,
-            InputStream in,
-            PrintStream out) {
+                      WalletService walletService,
+                      TransferService transferService,
+                      ReportService reportService,
+                      UserDaoImpl userDao,
+                      WalletDaoImpl walletDao,
+                      OutputFormatter formatter,
+                      CommandParser parser,
+                      InputStream in,
+                      PrintStream out) {
         this.authService = authService;
         this.walletService = walletService;
         this.transferService = transferService;
         this.reportService = reportService;
+        this.userDao = userDao;
+        this.walletDao = walletDao;
         this.formatter = formatter;
         this.parser = parser;
         this.reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
@@ -71,6 +79,12 @@ public class ConsoleApp {
                 out.println(formatter.formatError(e.getMessage()));
             }
         }
+        saveAll();
+    }
+
+    private void saveAll() {
+        userDao.persistAll();
+        walletDao.persistAll();
     }
 
     private void handle(String line) {
