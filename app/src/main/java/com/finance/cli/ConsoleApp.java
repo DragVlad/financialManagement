@@ -1,7 +1,8 @@
 package com.finance.cli;
 
-import com.finance.dao.UserDaoImpl;
-import com.finance.dao.WalletDaoImpl;
+import com.finance.dao.Persistable;
+import com.finance.dao.UserDao;
+import com.finance.dao.WalletDao;
 import com.finance.model.Category;
 import com.finance.model.Wallet;
 import com.finance.service.AuthService;
@@ -26,8 +27,8 @@ public class ConsoleApp {
     private final WalletService walletService;
     private final TransferService transferService;
     private final ReportService reportService;
-    private final UserDaoImpl userDao;
-    private final WalletDaoImpl walletDao;
+    private final Persistable<UserDao> userDaoPersistable;
+    private final Persistable<WalletDao> walletDaoPersistable;
     private final OutputFormatter formatter;
     private final CommandParser parser;
     private final BufferedReader reader;
@@ -39,8 +40,8 @@ public class ConsoleApp {
                       WalletService walletService,
                       TransferService transferService,
                       ReportService reportService,
-                      UserDaoImpl userDao,
-                      WalletDaoImpl walletDao,
+                      Persistable<UserDao> userDaoPersistable,
+                      Persistable<WalletDao> walletDaoPersistable,
                       OutputFormatter formatter,
                       CommandParser parser,
                       InputStream in,
@@ -49,8 +50,8 @@ public class ConsoleApp {
         this.walletService = walletService;
         this.transferService = transferService;
         this.reportService = reportService;
-        this.userDao = userDao;
-        this.walletDao = walletDao;
+        this.userDaoPersistable = userDaoPersistable;
+        this.walletDaoPersistable = walletDaoPersistable;
         this.formatter = formatter;
         this.parser = parser;
         this.reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
@@ -75,7 +76,7 @@ public class ConsoleApp {
             }
             try {
                 handle(line);
-            } catch (IllegalArgumentException e) {
+            } catch (IllegalArgumentException | IllegalStateException e) {
                 out.println(formatter.formatError(e.getMessage()));
             }
         }
@@ -83,42 +84,44 @@ public class ConsoleApp {
     }
 
     private void saveAll() {
-        userDao.persistAll();
-        walletDao.persistAll();
+        userDaoPersistable.persistAll();
+        walletDaoPersistable.persistAll();
     }
 
     private void handle(String line) {
-        Command command = parser.parse(line);
+        ParsedCommand parsed = parser.parse(line);
+        Command command = parsed.getCommand();
+        
         switch (command) {
             case HELP:
                 out.println(formatter.formatHelp());
                 break;
             case REGISTER:
-                handleRegister();
+                handleRegister(parsed);
                 break;
             case LOGIN:
-                handleLogin();
+                handleLogin(parsed);
                 break;
             case LOGOUT:
                 handleLogout();
                 break;
             case ADD_INCOME:
-                handleAddIncome();
+                handleAddIncome(parsed);
                 break;
             case ADD_EXPENSE:
-                handleAddExpense();
+                handleAddExpense(parsed);
                 break;
             case ADD_CATEGORY:
-                handleAddCategory();
+                handleAddCategory(parsed);
                 break;
             case SET_BUDGET:
-                handleSetBudget();
+                handleSetBudget(parsed);
                 break;
             case EDIT_BUDGET:
-                handleEditBudget();
+                handleEditBudget(parsed);
                 break;
             case DELETE_CATEGORY:
-                handleDeleteCategory();
+                handleDeleteCategory(parsed);
                 break;
             case BUDGETS:
                 handleBudgets();
@@ -130,19 +133,19 @@ public class ConsoleApp {
                 handleCategoryTotals();
                 break;
             case TOTAL_BY:
-                handleTotalBy();
+                handleTotalBy(parsed);
                 break;
             case BUDGET_STATUS:
                 handleBudgetStatus();
                 break;
             case TRANSFER:
-                handleTransfer();
+                handleTransfer(parsed);
                 break;
             case EXPORT:
-                handleExport();
+                handleExport(parsed);
                 break;
             case IMPORT:
-                handleImport();
+                handleImport(parsed);
                 break;
             case EXIT:
                 running = false;
@@ -151,19 +154,19 @@ public class ConsoleApp {
             case UNKNOWN:
                 throw new IllegalArgumentException("Неизвестная команда. Введите help");
             default:
-                throw new IllegalArgumentException("Команда пока не реализована: " + command.getToken());
+                throw new IllegalArgumentException("Неизвестная команда: " + command.getToken());
         }
     }
 
-    private void handleRegister() {
-        parser.requireArgCount(2);
-        authService.register(parser.getArg(0), parser.getArg(1));
-        out.println(formatter.formatMessage("Пользователь зарегистрирован: " + parser.getArg(0)));
+    private void handleRegister(ParsedCommand parsed) {
+        parsed.requireArgCount(2);
+        authService.register(parsed.getArg(0), parsed.getArg(1));
+        out.println(formatter.formatMessage("Пользователь зарегистрирован: " + parsed.getArg(0)));
     }
 
-    private void handleLogin() {
-        parser.requireArgCount(2);
-        authService.login(parser.getArg(0), parser.getArg(1));
+    private void handleLogin(ParsedCommand parsed) {
+        parsed.requireArgCount(2);
+        authService.login(parsed.getArg(0), parsed.getArg(1));
         out.println(formatter.formatMessage("Вы вошли как " + authService.getCurrentUser().getLogin()));
     }
 
@@ -175,54 +178,54 @@ public class ConsoleApp {
         out.println(formatter.formatMessage("Вы вышли из системы"));
     }
 
-    private void handleAddIncome() {
+    private void handleAddIncome(ParsedCommand parsed) {
         requireAuthenticated();
-        parser.requireArgCount(2);
+        parsed.requireArgCount(2);
         Wallet wallet = authService.getCurrentWallet();
-        walletService.addIncome(wallet, parser.getArg(0), parser.getArg(1), LocalDate.now());
-        out.println(formatter.formatMessage("Доход добавлен: " + parser.getArg(0) + " " + parser.getArg(1)));
+        walletService.addIncome(wallet, parsed.getArg(0), parsed.getArg(1), LocalDate.now());
+        out.println(formatter.formatMessage("Доход добавлен: " + parsed.getArg(0) + " " + parsed.getArg(1)));
         printAlerts(wallet);
     }
 
-    private void handleAddExpense() {
+    private void handleAddExpense(ParsedCommand parsed) {
         requireAuthenticated();
-        parser.requireArgCount(2);
+        parsed.requireArgCount(2);
         Wallet wallet = authService.getCurrentWallet();
-        walletService.addExpense(wallet, parser.getArg(0), parser.getArg(1), LocalDate.now());
-        out.println(formatter.formatMessage("Расход добавлен: " + parser.getArg(0) + " " + parser.getArg(1)));
+        walletService.addExpense(wallet, parsed.getArg(0), parsed.getArg(1), LocalDate.now());
+        out.println(formatter.formatMessage("Расход добавлен: " + parsed.getArg(0) + " " + parsed.getArg(1)));
         printAlerts(wallet);
     }
 
-    private void handleAddCategory() {
+    private void handleAddCategory(ParsedCommand parsed) {
         requireAuthenticated();
-        parser.requireArgCount(1);
+        parsed.requireArgCount(1);
         Wallet wallet = authService.getCurrentWallet();
-        walletService.addCategory(wallet, parser.getArg(0));
-        out.println(formatter.formatMessage("Категория создана: " + parser.getArg(0)));
+        walletService.addCategory(wallet, parsed.getArg(0));
+        out.println(formatter.formatMessage("Категория создана: " + parsed.getArg(0)));
     }
 
-    private void handleSetBudget() {
+    private void handleSetBudget(ParsedCommand parsed) {
         requireAuthenticated();
-        parser.requireArgCount(2);
+        parsed.requireArgCount(2);
         Wallet wallet = authService.getCurrentWallet();
-        walletService.setBudget(wallet, parser.getArg(0), parser.getArg(1));
-        out.println(formatter.formatMessage("Бюджет установлен: " + parser.getArg(0) + " " + parser.getArg(1)));
+        walletService.setBudget(wallet, parsed.getArg(0), parsed.getArg(1));
+        out.println(formatter.formatMessage("Бюджет установлен: " + parsed.getArg(0) + " " + parsed.getArg(1)));
     }
 
-    private void handleEditBudget() {
+    private void handleEditBudget(ParsedCommand parsed) {
         requireAuthenticated();
-        parser.requireArgCount(2);
+        parsed.requireArgCount(2);
         Wallet wallet = authService.getCurrentWallet();
-        walletService.editBudget(wallet, parser.getArg(0), parser.getArg(1));
-        out.println(formatter.formatMessage("Бюджет изменён: " + parser.getArg(0) + " " + parser.getArg(1)));
+        walletService.editBudget(wallet, parsed.getArg(0), parsed.getArg(1));
+        out.println(formatter.formatMessage("Бюджет изменён: " + parsed.getArg(0) + " " + parsed.getArg(1)));
     }
 
-    private void handleDeleteCategory() {
+    private void handleDeleteCategory(ParsedCommand parsed) {
         requireAuthenticated();
-        parser.requireArgCount(1);
+        parsed.requireArgCount(1);
         Wallet wallet = authService.getCurrentWallet();
-        walletService.deleteCategory(wallet, parser.getArg(0));
-        out.println(formatter.formatMessage("Категория удалена: " + parser.getArg(0)));
+        walletService.deleteCategory(wallet, parsed.getArg(0));
+        out.println(formatter.formatMessage("Категория удалена: " + parsed.getArg(0)));
     }
 
     private void handleBudgets() {
@@ -250,18 +253,18 @@ public class ConsoleApp {
                 walletService.getExpenseByCategory(wallet)));
     }
 
-    private void handleTotalBy() {
+    private void handleTotalBy(ParsedCommand parsed) {
         requireAuthenticated();
-        parser.requireArgCount(1);
+        parsed.requireArgCount(1);
         Wallet wallet = authService.getCurrentWallet();
-        List<String> names = parser.parseCategoryList(parser.getArg(0));
-        Map<Category, BigDecimal> totals = walletService.getTotalsByCategories(wallet, names);
+        List<String> names = parsed.parseCategoryList(parsed.getArg(0));
+        Map<Category, BigDecimal> totals = walletService.getExpenseTotalsByCategories(wallet, names);
         BigDecimal sum = BigDecimal.ZERO;
         for (Map.Entry<Category, BigDecimal> entry : totals.entrySet()) {
             out.println("  " + entry.getKey().getName() + ": " + formatter.formatMoney(entry.getValue()));
             sum = sum.add(entry.getValue());
         }
-        out.println("Итого: " + formatter.formatMoney(sum));
+        out.println("Итого (расходы): " + formatter.formatMoney(sum));
     }
 
     private void handleBudgetStatus() {
@@ -270,29 +273,30 @@ public class ConsoleApp {
         out.println(formatter.formatBudgetStatus(walletService.getBudgetRemainders(wallet)));
     }
 
-    private void handleTransfer() {
+    private void handleTransfer(ParsedCommand parsed) {
         requireAuthenticated();
-        parser.requireArgCount(3);
+        parsed.requireArgCount(3);
         Wallet wallet = authService.getCurrentWallet();
-        transferService.transfer(wallet, parser.getArg(0), parser.getArg(1),
-                parser.getArg(2), LocalDate.now());
-        out.println(formatter.formatMessage("Перевод выполнен: " + parser.getArg(1)
-                + " -> " + parser.getArg(0) + " (" + parser.getArg(2) + ")"));
+        transferService.transfer(wallet, parsed.getArg(0), parsed.getArg(1),
+                parsed.getArg(2), LocalDate.now());
+        out.println(formatter.formatMessage("Перевод выполнен: " + parsed.getArg(1)
+                + " -> " + parsed.getArg(0) + " (" + parsed.getArg(2) + ")"));
+        printAlerts(wallet);
     }
 
-    private void handleExport() {
+    private void handleExport(ParsedCommand parsed) {
         requireAuthenticated();
-        parser.requireArgCount(1);
+        parsed.requireArgCount(1);
         Wallet wallet = authService.getCurrentWallet();
-        reportService.export(wallet, parser.getArg(0));
-        out.println(formatter.formatMessage("Экспорт выполнен: " + parser.getArg(0)));
+        reportService.export(wallet, parsed.getArg(0));
+        out.println(formatter.formatMessage("Экспорт выполнен: " + parsed.getArg(0)));
     }
 
-    private void handleImport() {
+    private void handleImport(ParsedCommand parsed) {
         requireAuthenticated();
-        parser.requireArgCount(1);
+        parsed.requireArgCount(1);
         Wallet wallet = authService.getCurrentWallet();
-        int count = reportService.importFile(wallet, parser.getArg(0));
+        int count = reportService.importFile(wallet, parsed.getArg(0));
         out.println(formatter.formatMessage("Импортировано операций: " + count));
         printAlerts(wallet);
     }

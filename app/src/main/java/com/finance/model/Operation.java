@@ -39,14 +39,15 @@ public abstract class Operation {
             return false;
         }
         Operation operation = (Operation) o;
-        return Objects.equals(category, operation.category)
+        return Objects.equals(getType(), operation.getType())
+                && Objects.equals(category, operation.category)
                 && Objects.equals(amount, operation.amount)
                 && Objects.equals(date, operation.date);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(category, amount, date);
+        return Objects.hash(getType(), category, amount, date);
     }
 
     @Override
